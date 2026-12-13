@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Braille dot type</title>
+<meta name="claude:search" content="A tool that turns typed text or an uploaded image into Unicode braille dot art, like a dotted script lettering effect. Pick a script font, outline or fill mode, dithering and size, then copy the braille text, an SVG of the dots or a PNG. Dark screen with light dots, similar to terminal ASCII art or braille art generators.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Great+Vibes&family=Mr+Dafoe&family=Yellowtail&family=Monsieur+La+Doulaise&family=Dancing+Script:wght@700&family=Playfair+Display:ital,wght@1,900&family=Archivo+Black&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#202024;--panel:#2a2a30;--line:#3a3a42;--ink:#ececf0;--mute:#9a9aa6;--acc:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:0;font-weight:600}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+textarea{resize:vertical;min-height:70px}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--acc)}
+input[type=color]{padding:2px;width:100%}
+button{cursor:pointer;background:var(--panel)}button:hover{border-color:var(--mute)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0a10;font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;max-width:1240px;margin:auto;padding:22px 20px 14px}
+header p{margin:0;color:var(--mute)}
+main{max-width:1240px;margin:auto;padding:0 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#stage{background:#232328;border:1px solid var(--line);border-radius:12px;min-height:46vh;display:grid;place-items:center;padding:20px;overflow:auto}
+#out{max-width:100%;height:auto;display:block}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+#msg{color:var(--mute);font-size:13px}
+aside{background:var(--panel);border-radius:12px;padding:16px;display:grid;gap:14px;align-content:start}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.v{color:var(--ink);float:right}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--mute);font-size:13px}
+#txt{width:100%;margin-top:10px;font-family:monospace;font-size:13px;line-height:1.1;white-space:pre;min-height:160px;background:#18181b}
+.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px}
+.chk input{min-height:auto;width:18px;height:18px}
+</style>
+<header>
+  <h1>Braille dot type</h1>
+  <p>텍스트나 이미지를 ⠿ 점자 도트로 바꿉니다</p>
+</header>
+<main>
+  <section>
+    <div id="stage"><canvas id="out" aria-label="도트 미리보기"></canvas></div>
+    <div class="bar">
+      <button class="pri" id="cpTxt">점자 텍스트 복사</button>
+      <button id="cpSvg">SVG 복사</button>
+      <button id="cpPng">PNG 복사</button>
+      <span id="msg"></span>
+    </div>
+    <details>
+      <summary>점자 텍스트 보기 (터미널·메모장·SNS에 붙여넣기용)</summary>
+      <textarea id="txt" readonly spellcheck="false"></textarea>
+    </details>
+  </section>
+
+  <aside>
+    <div class="tabs" role="group" aria-label="소스">
+      <button id="tText" aria-pressed="true">텍스트</button>
+      <button id="tImg" aria-pressed="false">이미지</button>
+    </div>
+
+    <div id="textBox" style="display:grid;gap:12px">
+      <label>문구 (줄바꿈 가능)<textarea id="word">Thank
+you</textarea></label>
+      <label>서체<select id="font">
+        <option value="Pinyon Script">Pinyon Script</option>
+        <option value="Great Vibes">Great Vibes</option>
+        <option value="Mr Dafoe">Mr Dafoe</option>
+        <option value="Yellowtail">Yellowtail</option>
+        <option value="Monsieur La Doulaise">Monsieur La Doulaise</option>
+        <option value="Dancing Script|700">Dancing Script</option>
+        <option value="Playfair Display|italic 900">Playfair Display Italic</option>
+        <option value="Archivo Black">Archivo Black</option>
+        <option value="custom">직접 입력 (설치된 폰트)…</option>
+      </select></label>
+      <input id="customFont" placeholder="예: Futura, Noto Sans KR" style="display:none">
+      <label>행간 <span class="v" id="lhV"></span><input type="range" id="lh" min="0.5" max="1.6" step="0.05" value="0.85"></label>
+      <label>기울기 <span class="v" id="skV"></span><input type="range" id="sk" min="-30" max="30" step="1" value="0"></label>
+    </div>
+
+    <div id="imgBox" style="display:none;gap:12px">
+      <label>이미지 파일<input type="file" id="file" accept="image/*"></label>
+      <label>밝기 <span class="v" id="brV"></span><input type="range" id="br" min="-100" max="100" value="0"></label>
+      <label>대비 <span class="v" id="ctV"></span><input type="range" id="ct" min="-100" max="100" value="0"></label>
+      <label>디더링<select id="dith">
+        <option value="none">없음 (임계값)</option>
+        <option value="atkinson">Atkinson</option>
+        <option value="fs">Floyd–Steinberg</option>
+        <option value="bayer">Bayer 4×4</option>
+      </select></label>
+    </div>
+
+    <label>표현<select id="mode">
+      <option value="outline">외곽선 (스크린샷 느낌)</option>
+      <option value="fill">채움</option>
+      <option value="edge">외곽선 + 채움 옅게</option>
+    </select></label>
+    <label>가로 문자 수 <span class="v" id="colsV"></span><input type="range" id="cols" min="20" max="240" value="110"></label>
+    <label>임계값 <span class="v" id="thV"></span><input type="range" id="th" min="5" max="250" value="128"></label>
+    <label>선 두께 <span class="v" id="twV"></span><input type="range" id="tw" min="1" max="4" value="1"></label>
+    <div class="row">
+      <label>배경<input type="color" id="bgc" value="#232328"></label>
+      <label>도트<input type="color" id="fgc" value="#d6d6dc"></label>
+    </div>
+    <label>도트 크기 <span class="v" id="dsV"></span><input type="range" id="ds" min="0.2" max="1" step="0.05" value="0.55"></label>
+    <label class="chk"><input type="checkbox" id="inv"> 반전</label>
+    <label class="chk"><input type="checkbox" id="ghost" checked> 빈 칸에 점자 공백(⠀) 사용</label>
+    <label class="chk"><input type="checkbox" id="trans"> PNG/SVG 배경 투명</label>
+  </aside>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const out=$('out'),ctx=out.getContext('2d');
+let src='text',img=null,grid=null,GW=0,GH=0;
+const BITS=[[0x1,0x8],[0x2,0x10],[0x4,0x20],[0x40,0x80]];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const ids=['word','font','customFont','lh','sk','br','ct','dith','mode','cols','th','tw','bgc','fgc','ds','inv','ghost','trans'];
+
+ids.forEach(id=>{const el=$(id),v=store.get('bd_'+id);if(v!==null){el.type==='checkbox'?el.checked=v==='1':el.value=v}});
+
+function fontSpec(px){
+  let f=$('font').value,style='';
+  if(f==='custom')f=$('customFont').value||'serif';
+  else if(f.includes('|')){[f,style]=f.split('|')}
+  return `${style} ${px}px "${f}", cursive`.trim();
+}
+
+/* 1. draw source into high-res mask, then sample to dot grid */
+function sourceCanvas(){
+  const c=document.createElement('canvas'),g=c.getContext('2d');
+  if(src==='image'&&img){
+    c.width=img.naturalWidth;c.height=img.naturalHeight;g.drawImage(img,0,0);return c;
+  }
+  const lines=$('word').value.split('\n'),px=220,lh=+$('lh').value*px*1.3,sk=Math.tan(+$('sk').value*Math.PI/180);
+  g.font=fontSpec(px);
+  const w=Math.max(...lines.map(l=>g.measureText(l||' ').width));
+  const pad=px*0.6;
+  c.width=Math.ceil(w+pad*2+Math.abs(sk)*lh*lines.length);c.height=Math.ceil(lh*(lines.length-1)+px*1.6+pad);
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+  g.font=fontSpec(px);g.fillStyle='#000';g.textBaseline='alphabetic';g.textAlign='center';
+  g.setTransform(1,0,-sk,1,sk*c.height/2,0);
+  lines.forEach((l,i)=>{
+    // stagger second line like lettering
+    const off=lines.length>1?(i-(lines.length-1)/2)*px*0.35:0;
+    g.fillText(l,c.width/2+off,pad*0.5+px*1.05+i*lh);
+  });
+  return trim(c);
+}
+function trim(c){
+  const g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.height).data;
+  let x0=c.width,y0=c.height,x1=0,y1=0;
+  for(let y=0;y<c.height;y+=2)for(let x=0;x<c.width;x+=2){if(d[(y*c.width+x)*4]<128){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+  if(x1<=x0)return c;
+  const m=30,t=document.createElement('canvas');t.width=x1-x0+m*2;t.height=y1-y0+m*2;
+  const tg=t.getContext('2d');tg.fillStyle='#fff';tg.fillRect(0,0,t.width,t.height);tg.drawImage(c,x0-m,y0-m,t.width,t.height,0,0,t.width,t.height);
+  return t;
+}
+
+function build(){
+  const s=sourceCanvas(),cols=+$('cols').value;
+  GW=cols*2;GH=Math.max(4,Math.round(GW*s.height/s.width/4)*4);
+  const c=document.createElement('canvas');c.width=GW;c.height=GH;
+  const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(s,0,0,GW,GH);
+  const d=g.getImageData(0,0,GW,GH).data,L=new Float32Array(GW*GH);
+  const br=src==='image'?+$('br').value*1.28:0,ctv=src==='image'?+$('ct').value:0,cf=(259*(ctv+255))/(255*(259-ctv));
+  for(let i=0;i<GW*GH;i++){let v=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;v=cf*(v-128)+128+br;L[i]=Math.max(0,Math.min(255,v))}
+  const th=+$('th').value,on=new Uint8Array(GW*GH),dm=src==='image'?$('dith').value:'none';
+  if(dm==='fs'||dm==='atkinson'){
+    const e=Float32Array.from(L);
+    const K=dm==='fs'?[[1,0,7/16],[-1,1,3/16],[0,1,5/16],[1,1,1/16]]:[[1,0,1/8],[2,0,1/8],[-1,1,1/8],[0,1,1/8],[1,1,1/8],[0,2,1/8]];
+    for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const i=y*GW+x,o=e[i],n=o<th?0:255,er=o-n;on[i]=n===0;
+      for(const[dx,dy,w]of K){const X=x+dx,Y=y+dy;if(X>=0&&X<GW&&Y<GH)e[Y*GW+X]+=er*w}}
+  }else if(dm==='bayer'){
+    const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+    for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const i=y*GW+x;on[i]=L[i]<th+(B[(y%4)*4+x%4]/16-.5)*128}
+  }else for(let i=0;i<on.length;i++)on[i]=L[i]<th;
+  let res=on;const mode=$('mode').value,tw=+$('tw').value;
+  if(mode!=='fill'){
+    const edge=new Uint8Array(GW*GH);
+    for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const i=y*GW+x;if(!on[i])continue;
+      let b=false;for(let dy=-tw;dy<=tw&&!b;dy++)for(let dx=-tw;dx<=tw;dx++){const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=GW||Y>=GH||!on[Y*GW+X]){b=true;break}}
+      edge[i]=b?1:0}
+    if(mode==='edge')for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){const i=y*GW+x;if(on[i]&&!edge[i]&&(x+y*2)%5===0)edge[i]=1}
+    res=edge;
+  }
+  if($('inv').checked)res=res.map(v=>v?0:1);
+  grid=res;
+}
+
+/* 2. render: braille cells spaced like the glyph */
+const CW=10,CH=20; // cell size in px for preview
+function dotPos(cx,cy,c,r){return[cx*CW+2.5+c*5,cy*CH+3+r*4.6]}
+function draw(){
+  const cols=GW/2,rows=GH/4,sc=Math.min(2,Math.max(1,1400/(cols*CW)));
+  out.width=Math.round(cols*CW*sc);out.height=Math.round(rows*CH*sc);
+  ctx.setTransform(sc,0,0,sc,0,0);
+  ctx.fillStyle=$('bgc').value;ctx.fillRect(0,0,cols*CW,rows*CH);
+  ctx.fillStyle=$('fgc').value;const r=+$('ds').value*2.2;
+  ctx.beginPath();
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)if(grid[y*GW+x]){const[px,py]=dotPos(x>>1,y>>2,x&1,y&3);ctx.moveTo(px+r,py);ctx.arc(px,py,r,0,7)}
+  ctx.fill();
+  $('stage').style.background=$('bgc').value;
+  $('txt').value=toText();
+}
+function toText(){
+  const blank=$('ghost').checked?'⠀':' ',rows=[];
+  for(let cy=0;cy<GH/4;cy++){let s='';for(let cx=0;cx<GW/2;cx++){let b=0;
+    for(let r=0;r<4;r++)for(let c=0;c<2;c++)if(grid[(cy*4+r)*GW+cx*2+c])b|=BITS[r][c];
+    s+=b?String.fromCharCode(0x2800+b):blank}rows.push(blank===' '?s.replace(/\s+$/,''):s)}
+  return rows.join('\n');
+}
+function toSvg(){
+  const cols=GW/2,rows=GH/4,W=cols*CW,H=rows*CH,r=(+$('ds').value*2.2).toFixed(2);
+  let p='';
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)if(grid[y*GW+x]){const[px,py]=dotPos(x>>1,y>>2,x&1,y&3);p+=`<circle cx="${px}" cy="${py.toFixed(1)}" r="${r}"/>`}
+  const bg=$('trans').checked?'':`<rect width="${W}" height="${H}" fill="${$('bgc').value}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${bg}<g fill="${$('fgc').value}">${p}</g></svg>`;
+}
+
+let busy=0;
+async function update(){
+  const id=++busy;
+  if(src==='text'){try{await document.fonts.load(fontSpec(40),$('word').value||'a')}catch(e){}}
+  if(id!==busy)return;
+  build();draw();
+  ids.forEach(i=>{const el=$(i);store.set('bd_'+i,el.type==='checkbox'?(el.checked?'1':'0'):el.value)});
+  [['lh','lhV',v=>v],['sk','skV',v=>v+'°'],['br','brV',v=>v],['ct','ctV',v=>v],['cols','colsV',v=>v],['th','thV',v=>v],['tw','twV',v=>v],['ds','dsV',v=>v]].forEach(([a,b,f])=>$(b).textContent=f($(a).value));
+}
+
+function setSrc(s){src=s;$('tText').setAttribute('aria-pressed',s==='text');$('tImg').setAttribute('aria-pressed',s==='image');
+  $('textBox').style.display=s==='text'?'grid':'none';$('imgBox').style.display=s==='image'?'grid':'none';
+  if(s==='image'&&!img)msg('이미지를 골라 주세요');update()}
+$('tText').onclick=()=>setSrc('text');$('tImg').onclick=()=>setSrc('image');
+$('font').addEventListener('change',()=>{$('customFont').style.display=$('font').value==='custom'?'block':'none'});
+$('customFont').style.display=$('font').value==='custom'?'block':'none';
+ids.forEach(i=>$(i).addEventListener('input',update));
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{img=im;$('mode').value='fill';$('dith').value='atkinson';update();msg('')};im.src=URL.createObjectURL(f)});
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/')){const im=new Image();im.onload=()=>{img=im;setSrc('image');$('mode').value='fill';$('dith').value='atkinson';update()};im.src=URL.createObjectURL(f)}});
+
+let mt;function msg(t){$('msg').textContent=t;clearTimeout(mt);if(t)mt=setTimeout(()=>$('msg').textContent='',2500)}
+async function copyText(t,label){try{await navigator.clipboard.writeText(t);msg(label+' 복사됨')}catch(e){$('txt').closest('details').open=true;$('txt').select();msg('자동 복사가 막혔어요. 선택된 텍스트를 직접 복사하세요')}}
+$('cpTxt').onclick=()=>copyText(toText(),'점자 텍스트');
+$('cpSvg').onclick=()=>copyText(toSvg(),'SVG (Figma·Illustrator에 붙여넣기)');
+$('cpPng').onclick=async()=>{
+  try{
+    const c=document.createElement('canvas'),k=3,cols=GW/2,rows=GH/4;c.width=cols*CW*k;c.height=rows*CH*k;const g=c.getContext('2d');g.scale(k,k);
+    if(!$('trans').checked){g.fillStyle=$('bgc').value;g.fillRect(0,0,cols*CW,rows*CH)}
+    g.fillStyle=$('fgc').value;const r=+$('ds').value*2.2;g.beginPath();
+    for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)if(grid[y*GW+x]){const[px,py]=dotPos(x>>1,y>>2,x&1,y&3);g.moveTo(px+r,py);g.arc(px,py,r,0,7)}g.fill();
+    const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+    await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);msg('PNG 복사됨 (3배 해상도)');
+  }catch(e){msg('이 환경에선 이미지 복사가 막혔어요. SVG 복사를 써 주세요')}
+};
+update();
+}
+</script>
+</body>
+</html>
